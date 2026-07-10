@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{{ page_title|default:"Worker Attendance System" }}{% endblock %} — WAS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+</head>
+<body>
+
+{% if user.is_authenticated %}
+<!-- ─── SIDEBAR ─────────────────────────────────────────────────────── -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon">⚙</div>
+    <div class="brand-text">
+      <span class="brand-name">WorkerAS</span>
+      <span class="brand-sub">Attendance System</span>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-group">
+      <span class="nav-label">Main</span>
+      <a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+        <span class="nav-icon">◈</span> Dashboard
+      </a>
+      <a href="{% url 'analytics' %}" class="nav-link {% if request.resolver_match.url_name == 'analytics' %}active{% endif %}">
+        <span class="nav-icon">◉</span> Analytics
+      </a>
+    </div>
+
+    <div class="nav-group">
+      <span class="nav-label">Management</span>
+      <a href="{% url 'workers' %}" class="nav-link {% if 'worker' in request.resolver_match.url_name %}active{% endif %}">
+        <span class="nav-icon">◎</span> Workers
+      </a>
+      <a href="{% url 'attendance' %}" class="nav-link {% if 'attendance' in request.resolver_match.url_name %}active{% endif %}">
+        <span class="nav-icon">◐</span> Attendance
+      </a>
+      {% if user.role == 'admin' or user.role == 'supervisor' or user.is_superuser %}
+      <a href="{% url 'mark_attendance' %}" class="nav-link {% if request.resolver_match.url_name == 'mark_attendance' %}active{% endif %}">
+        <span class="nav-icon">◑</span> Mark Attendance
+      </a>
+      <a href="{% url 'supervisor' %}" class="nav-link {% if request.resolver_match.url_name == 'supervisor' %}active{% endif %}">
+        <span class="nav-icon">◒</span> Supervisor Panel
+      </a>
+      {% endif %}
+    </div>
+
+    {% if user.role == 'admin' or user.is_superuser %}
+    <div class="nav-group">
+      <span class="nav-label">Admin</span>
+      <a href="{% url 'add_worker' %}" class="nav-link {% if request.resolver_match.url_name == 'add_worker' %}active{% endif %}">
+        <span class="nav-icon">⊕</span> Add Worker
+      </a>
+      <a href="{% url 'manage_users' %}" class="nav-link {% if request.resolver_match.url_name == 'manage_users' %}active{% endif %}">
+        <span class="nav-icon">⊙</span> Manage Users
+      </a>
+      <a href="{% url 'register' %}" class="nav-link {% if request.resolver_match.url_name == 'register' %}active{% endif %}">
+        <span class="nav-icon">⊞</span> Register User
+      </a>
+    </div>
+    {% endif %}
+
+    <div class="nav-group">
+      <span class="nav-label">Reports</span>
+      <a href="{% url 'export_csv' %}" class="nav-link">
+        <span class="nav-icon">↓</span> Export CSV
+      </a>
+      <a href="{% url 'export_pdf' %}" class="nav-link">
+        <span class="nav-icon">↓</span> Export PDF
+      </a>
+    </div>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="user-badge">
+      <div class="user-avatar">{{ user.username|first|upper }}</div>
+      <div class="user-info">
+        <span class="user-name">{{ user.username }}</span>
+        <span class="user-role role-{{ user.role }}">{{ user.role|capfirst }}</span>
+      </div>
+    </div>
+    <a href="{% url 'logout' %}" class="logout-btn" title="Logout">⏻</a>
+  </div>
+</aside>
+
+<!-- ─── MAIN CONTENT ────────────────────────────────────────────────── -->
+<main class="main-content" id="mainContent">
+  <header class="top-bar">
+    <button class="sidebar-toggle" onclick="toggleSidebar()">☰</button>
+    <div class="top-bar-title">
+      <h1>{% block header_title %}{{ page_title|default:"Dashboard" }}{% endblock %}</h1>
+      <span class="breadcrumb">Worker Attendance System › {{ page_title|default:"Dashboard" }}</span>
+    </div>
+    <div class="top-bar-actions">
+      {% block top_actions %}{% endblock %}
+    </div>
+  </header>
+
+  <!-- Flash messages -->
+  {% if messages %}
+  <div class="messages-container">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags }}">
+      {{ message }}
+      <button onclick="this.parentElement.remove()">✕</button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="content-area">
+    {% block content %}{% endblock %}
+  </div>
+</main>
+
+{% else %}
+<!-- Unauthenticated: just render block -->
+{% block auth_content %}{% endblock %}
+{% endif %}
+
+{% load static %}
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% block extra_js %}{% endblock %}
+
+<script>
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('collapsed');
+  document.getElementById('mainContent').classList.toggle('expanded');
+}
+// Auto-dismiss messages
+setTimeout(() => {
+  document.querySelectorAll('.alert').forEach(a => a.style.opacity = '0');
+}, 4000);
+</script>
+</body>
+</html>

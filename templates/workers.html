@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Workers{% endblock %}
+
+{% block top_actions %}
+<div class="filter-bar">
+  <form method="GET" action="{% url 'workers' %}" class="filter-form">
+    <input type="text" name="search" value="{{ search }}" placeholder="Search worker, ID, role..." class="filter-input search-input" />
+    <select name="department" onchange="this.form.submit()" class="filter-select">
+      <option value="">All Departments</option>
+      {% for dept in departments %}
+      <option value="{{ dept }}" {% if dept_filter == dept %}selected{% endif %}>{{ dept }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn-primary">Search</button>
+    {% if search or dept_filter %}
+    <a href="{% url 'workers' %}" class="btn-clear">✕ Clear</a>
+    {% endif %}
+  </form>
+  {% if user.role == 'admin' or user.is_superuser %}
+  <a href="{% url 'add_worker' %}" class="btn-primary">⊕ Add Worker</a>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="section-subtitle">{{ total_count }} worker{% if total_count != 1 %}s{% endif %} found</div>
+
+<div class="workers-grid">
+  {% for worker in workers %}
+  <div class="worker-card">
+    <div class="worker-avatar">{{ worker.worker_name|first|upper }}</div>
+    <div class="worker-info">
+      <div class="worker-name">
+        <a href="{% url 'worker_detail' worker.worker_id %}">{{ worker.worker_name }}</a>
+      </div>
+      <div class="worker-id"><code>{{ worker.worker_id }}</code></div>
+      <div class="worker-role">{{ worker.job_role }}</div>
+    </div>
+    <div class="worker-meta">
+      <span class="dept-tag dept-{{ worker.department|lower|slugify }}">{{ worker.department }}</span>
+      <div class="worker-detail-row">
+        <span>📍 {{ worker.location }}</span>
+      </div>
+      <div class="worker-detail-row">
+        <span>👤 {{ worker.gender }}, Age {{ worker.age }}</span>
+      </div>
+      <div class="worker-detail-row">
+        <span>💰 ₹{{ worker.salary_per_day }}/day</span>
+      </div>
+    </div>
+    <a href="{% url 'worker_detail' worker.worker_id %}" class="view-btn">View Profile →</a>
+  </div>
+  {% empty %}
+  <div class="empty-state">
+    <div class="empty-icon">◎</div>
+    <h3>No Workers Found</h3>
+    <p>Try adjusting your search filters.</p>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

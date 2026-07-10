@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Mark Attendance{% endblock %}
+{% block content %}
+<div class="form-page">
+  <div class="form-card">
+    <h2>Mark Attendance</h2>
+    <form method="POST" action="{% url 'mark_attendance' %}">
+      {% csrf_token %}
+      <div class="form-grid">
+        <div class="form-group"><label>Worker ID</label>
+          <select name="worker_id" class="form-input" required>
+            <option value="">Select Worker</option>
+            {% for w in filter_options.workers %}<option value="{{ w.worker_id }}">{{ w.worker_id }} — {{ w.worker_name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-group"><label>Date</label><input type="date" name="date" class="form-input" value="{{ today }}" required /></div>
+        <div class="form-group"><label>Attendance Status</label>
+          <select name="attendance_status" class="form-input">
+            {% for s in filter_options.statuses %}<option>{{ s }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-group"><label>Shift Type</label>
+          <select name="shift_type" class="form-input">
+            {% for sh in filter_options.shifts %}<option>{{ sh }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-group"><label>Check In Time</label><input type="time" name="check_in_time" class="form-input" /></div>
+        <div class="form-group"><label>Check Out Time</label><input type="time" name="check_out_time" class="form-input" /></div>
+        <div class="form-group"><label>Working Hours</label><input type="number" name="working_hours" class="form-input" step="0.5" min="0" max="16" /></div>
+        <div class="form-group"><label>Late Minutes</label><input type="number" name="late_minutes" class="form-input" min="0" value="0" /></div>
+      </div>
+      <button type="submit" class="btn-primary btn-full">Mark Attendance</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

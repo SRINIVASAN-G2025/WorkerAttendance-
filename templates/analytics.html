@@ -1,0 +1,365 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Analytics{% endblock %}
+
+{% block top_actions %}
+<div class="filter-bar">
+  <form method="GET" action="{% url 'analytics' %}" class="filter-form">
+    <select name="department" onchange="this.form.submit()" class="filter-select">
+      <option value="">All Departments</option>
+      {% for dept in filter_options.departments %}
+      <option value="{{ dept }}" {% if active_filters.department == dept %}selected{% endif %}>{{ dept }}</option>
+      {% endfor %}
+    </select>
+    <select name="shift_type" onchange="this.form.submit()" class="filter-select">
+      <option value="">All Shifts</option>
+      {% for shift in filter_options.shifts %}
+      <option value="{{ shift }}" {% if active_filters.shift_type == shift %}selected{% endif %}>{{ shift }}</option>
+      {% endfor %}
+    </select>
+    <select name="location" onchange="this.form.submit()" class="filter-select">
+      <option value="">All Locations</option>
+      {% for loc in filter_options.locations %}
+      <option value="{{ loc }}" {% if active_filters.location == loc %}selected{% endif %}>{{ loc }}</option>
+      {% endfor %}
+    </select>
+    <input type="date" name="date_from" value="{{ active_filters.date_from }}" class="filter-input" onchange="this.form.submit()" />
+    <input type="date" name="date_to" value="{{ active_filters.date_to }}" class="filter-input" onchange="this.form.submit()" />
+    {% if active_filters %}
+    <a href="{% url 'analytics' %}" class="btn-clear">✕ Clear</a>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}
+
+{% block content %}
+
+<!-- Quick stats bar -->
+<div class="analytics-kpi-bar">
+  <div class="kpi-item">
+    <span class="kpi-label">Attendance Rate</span>
+    <span class="kpi-value kpi-green">{{ summary.attendance_rate }}%</span>
+  </div>
+  <div class="kpi-divider"></div>
+  <div class="kpi-item">
+    <span class="kpi-label">Avg Working Hrs</span>
+    <span class="kpi-value">{{ summary.avg_working_hours }}h</span>
+  </div>
+  <div class="kpi-divider"></div>
+  <div class="kpi-item">
+    <span class="kpi-label">Total Salary Loss</span>
+    <span class="kpi-value kpi-red">₹{{ summary.total_salary_loss|floatformat:0 }}</span>
+  </div>
+  <div class="kpi-divider"></div>
+  <div class="kpi-item">
+    <span class="kpi-label">Overtime Pay</span>
+    <span class="kpi-value kpi-yellow">₹{{ summary.total_overtime_pay|floatformat:0 }}</span>
+  </div>
+  <div class="kpi-divider"></div>
+  <div class="kpi-item">
+    <span class="kpi-label">At-Risk Workers</span>
+    <span class="kpi-value kpi-orange">{{ at_risk|length }}</span>
+  </div>
+  <div class="kpi-divider"></div>
+  <div class="kpi-item">
+    <span class="kpi-label">Worst Dept</span>
+    <span class="kpi-value kpi-red">{{ summary.worst_department }}</span>
+  </div>
+</div>
+
+<!-- Export Buttons -->
+<div class="export-bar">
+  <a href="{% url 'export_csv' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="export-btn btn-csv">
+    ↓ Export CSV
+  </a>
+  <a href="{% url 'export_pdf' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="export-btn btn-pdf">
+    ↓ Export PDF
+  </a>
+</div>
+
+<!-- ─── CHARTS ROW 1 ──────────────────────────────────────────────── -->
+<div class="charts-row">
+  <div class="chart-card chart-large">
+    <div class="chart-header">
+      <h3>Monthly Attendance Trend</h3>
+      <span class="chart-badge">Area Chart</span>
+    </div>
+    <div class="chart-body">
+      <canvas id="monthlyArea" height="90"></canvas>
+    </div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-header">
+      <h3>Weekday Pattern</h3>
+      <span class="chart-badge">Line</span>
+    </div>
+    <div class="chart-body">
+      <canvas id="weekdayChart" height="200"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ─── CHARTS ROW 2 ──────────────────────────────────────────────── -->
+<div class="charts-row">
+  <div class="chart-card">
+    <div class="chart-header">
+      <h3>Working Hours Distribution</h3>
+      <span class="chart-badge">Histogram</span>
+    </div>
+    <div class="chart-body">
+      <canvas id="hoursHist" height="200"></canvas>
+    </div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-header">
+      <h3>Location-wise Attendance</h3>
+      <span class="chart-badge">Bar</span>
+    </div>
+    <div class="chart-body">
+      <canvas id="locationChart" height="200"></canvas>
+    </div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-header">
+      <h3>Overtime by Department</h3>
+      <span class="chart-badge">Bar</span>
+    </div>
+    <div class="chart-body">
+      <canvas id="overtimeChart" height="200"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ─── TOP WORKERS + CORRELATION ────────────────────────────────── -->
+<div class="charts-row">
+  <div class="chart-card chart-large">
+    <div class="chart-header">
+      <h3>Top 10 Punctual Workers</h3>
+      <span class="chart-badge">Horizontal Bar</span>
+    </div>
+    <div class="chart-body">
+      <canvas id="topWorkersChart" height="100"></canvas>
+    </div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-header">
+      <h3>Shift-wise Attendance</h3>
+      <span class="chart-badge">Donut</span>
+    </div>
+    <div class="chart-body">
+      <canvas id="shiftChart" height="200"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ─── CORRELATION HEATMAP ───────────────────────────────────────── -->
+<div class="chart-card full-width">
+  <div class="chart-header">
+    <h3>Correlation Heatmap — Working Metrics</h3>
+    <span class="chart-badge">Heatmap</span>
+  </div>
+  <div class="chart-body">
+    <div id="heatmapContainer" class="heatmap-grid"></div>
+  </div>
+</div>
+
+<!-- ─── PREDICTIONS TABLE ─────────────────────────────────────────── -->
+<div class="table-card full-width">
+  <div class="table-header">
+    <h3>🔮 Absenteeism Risk Prediction (Next Month)</h3>
+    <span class="chart-badge">ML-based</span>
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Worker ID</th>
+        <th>Worker Name</th>
+        <th>Department</th>
+        <th>Current Absence %</th>
+        <th>Risk Level</th>
+        <th>Predicted Absent Days</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in predictions %}
+      <tr>
+        <td><code>{{ p.worker_id }}</code></td>
+        <td><a href="{% url 'worker_detail' p.worker_id %}">{{ p.worker_name }}</a></td>
+        <td>{{ p.department }}</td>
+        <td>{{ p.absence_rate }}%</td>
+        <td>
+          <span class="risk-badge risk-{{ p.risk_level|lower }}">{{ p.risk_level }}</span>
+        </td>
+        <td>~{{ p.predicted_absent_days }} days</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="empty-row">No prediction data available</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- ─── TOP LATE / ABSENT WORKERS ─────────────────────────────────── -->
+<div class="tables-row">
+  <div class="table-card">
+    <div class="table-header">
+      <h3>🕐 Top Late Workers</h3>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr><th>Worker</th><th>Dept</th><th>Late Days</th><th>Avg Late Min</th></tr>
+      </thead>
+      <tbody>
+        {% for w in stats.top_late %}
+        <tr>
+          <td><a href="{% url 'worker_detail' w.worker_id %}">{{ w.worker_name }}</a></td>
+          <td>{{ w.department }}</td>
+          <td class="text-yellow">{{ w.late_days }}</td>
+          <td>{{ w.avg_late_min|floatformat:0 }} min</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="table-card">
+    <div class="table-header">
+      <h3>🚨 Most Absent Workers</h3>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr><th>Worker</th><th>Dept</th><th>Absent Days</th><th>Att. %</th></tr>
+      </thead>
+      <tbody>
+        {% for w in stats.top_absent %}
+        <tr>
+          <td><a href="{% url 'worker_detail' w.worker_id %}">{{ w.worker_name }}</a></td>
+          <td>{{ w.department }}</td>
+          <td class="text-red">{{ w.absent_days }}</td>
+          <td><span class="pct-badge pct-bad">{{ w.attendance_pct }}%</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const C = {{ charts|safe|default:"{}" }};
+const corrData = {{ corr_data|safe }};
+const scatterData = {{ scatter_data|safe }};
+
+const tooltipDefaults = {
+  backgroundColor: 'rgba(15,23,42,0.9)',
+  titleColor: '#f1f5f9', bodyColor: '#94a3b8',
+  borderColor: 'rgba(99,102,241,0.3)', borderWidth: 1, padding: 12,
+};
+const scaleDefaults = {
+  x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.04)' } },
+  y: { ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.04)' } },
+};
+
+function makeChart(id, type, data, extra = {}) {
+  const ctx = document.getElementById(id);
+  if (!ctx || !data) return;
+  new Chart(ctx, {
+    type,
+    data: {
+      labels: data.labels || [],
+      datasets: (data.datasets || []).map(ds => ({
+        ...ds,
+        borderRadius: type === 'bar' ? 6 : 0,
+        tension: type === 'line' ? 0.4 : 0,
+        borderWidth: type === 'line' ? 2.5 : 1,
+        pointRadius: type === 'line' ? 4 : 0,
+        pointHoverRadius: type === 'line' ? 6 : 0,
+      }))
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { labels: { color: '#94a3b8', font: { family: 'DM Sans' } } }, tooltip: tooltipDefaults },
+      scales: scaleDefaults,
+      ...extra
+    }
+  });
+}
+
+// Monthly area
+if (C.monthly_line) makeChart('monthlyArea', 'line', C.monthly_line);
+// Weekday
+if (C.weekday_line) makeChart('weekdayChart', 'line', C.weekday_line);
+// Histogram
+if (C.hours_hist) makeChart('hoursHist', 'bar', C.hours_hist);
+// Location
+if (C.location_bar) makeChart('locationChart', 'bar', C.location_bar);
+// Overtime
+if (C.overtime_bar) makeChart('overtimeChart', 'bar', C.overtime_bar);
+// Top workers (horizontal)
+if (C.top_workers) {
+  makeChart('topWorkersChart', 'bar', C.top_workers, {
+    indexAxis: 'y',
+    scales: {
+      x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.04)' } },
+      y: { ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { display: false } },
+    }
+  });
+}
+// Shift
+if (C.shift_donut) {
+  makeChart('shiftChart', 'doughnut', C.shift_donut, {
+    scales: {},
+    cutout: '65%',
+    plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 16 } }, tooltip: tooltipDefaults }
+  });
+}
+
+// ─── HEATMAP ────────────────────────────────────────────────────────
+(function() {
+  const container = document.getElementById('heatmapContainer');
+  if (!container || !corrData || !corrData.labels) return;
+
+  const labels = corrData.labels;
+  const matrix = corrData.matrix;
+  const n = labels.length;
+
+  const displayNames = {
+    'working_hours': 'Working Hrs',
+    'overtime_hours': 'Overtime',
+    'late_minutes': 'Late Min',
+    'salary_loss': 'Salary Loss',
+    'productivity_score': 'Productivity',
+  };
+
+  function getColor(val) {
+    if (val > 0.7)  return '#10b981';
+    if (val > 0.3)  return '#6366f1';
+    if (val > 0)    return '#3b82f6';
+    if (val > -0.3) return '#94a3b8';
+    if (val > -0.7) return '#f59e0b';
+    return '#ef4444';
+  }
+
+  let html = `<table class="heatmap-table"><thead><tr><th></th>`;
+  labels.forEach(l => { html += `<th>${displayNames[l] || l}</th>`; });
+  html += '</tr></thead><tbody>';
+
+  matrix.forEach((row, i) => {
+    html += `<tr><td class="heatmap-row-label">${displayNames[labels[i]] || labels[i]}</td>`;
+    row.forEach((val, j) => {
+      const abs = Math.abs(val);
+      const opacity = 0.2 + abs * 0.8;
+      const color = getColor(val);
+      html += `<td class="heatmap-cell" style="background:${color}${Math.round(opacity*255).toString(16).padStart(2,'0')}" title="${labels[i]} vs ${labels[j]}: ${val}">
+        <span class="heatmap-val">${val.toFixed(2)}</span>
+      </td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  container.innerHTML = html;
+})();
+</script>
+{% endblock %}

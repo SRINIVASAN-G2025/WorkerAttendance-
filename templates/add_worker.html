@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Add Worker{% endblock %}
+{% block content %}
+<div class="form-page">
+  <div class="form-card">
+    <h2>Add New Worker</h2>
+    <form method="POST" action="{% url 'add_worker' %}">
+      {% csrf_token %}
+      <div class="form-grid">
+        <div class="form-group"><label>Worker ID</label><input type="text" name="worker_id" class="form-input" placeholder="e.g. WRK0081" required /></div>
+        <div class="form-group"><label>Full Name</label><input type="text" name="worker_name" class="form-input" required /></div>
+        <div class="form-group"><label>Age</label><input type="number" name="age" class="form-input" min="18" max="65" value="25" /></div>
+        <div class="form-group"><label>Gender</label>
+          <select name="gender" class="form-input"><option>Male</option><option>Female</option></select>
+        </div>
+        <div class="form-group"><label>Department</label>
+          <select name="department" class="form-input">
+            {% for d in departments %}<option>{{ d }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-group"><label>Job Role</label><input type="text" name="job_role" class="form-input" /></div>
+        <div class="form-group"><label>Location</label>
+          <select name="location" class="form-input">
+            {% for l in locations %}<option>{{ l }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-group"><label>Supervisor Name</label><input type="text" name="supervisor_name" class="form-input" /></div>
+        <div class="form-group"><label>Salary Per Day (₹)</label><input type="number" name="salary_per_day" class="form-input" value="600" min="300" /></div>
+      </div>
+      <button type="submit" class="btn-primary btn-full">Add Worker</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Attendance Records{% endblock %}
+
+{% block top_actions %}
+<div class="filter-bar">
+  <form method="GET" action="{% url 'attendance' %}" class="filter-form">
+    <select name="department" onchange="this.form.submit()" class="filter-select">
+      <option value="">All Departments</option>
+      {% for dept in filter_options.departments %}
+      <option value="{{ dept }}" {% if active_filters.department == dept %}selected{% endif %}>{{ dept }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" onchange="this.form.submit()" class="filter-select">
+      <option value="">All Statuses</option>
+      {% for s in filter_options.statuses %}
+      <option value="{{ s }}" {% if active_filters.status == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <select name="shift_type" onchange="this.form.submit()" class="filter-select">
+      <option value="">All Shifts</option>
+      {% for sh in filter_options.shifts %}
+      <option value="{{ sh }}" {% if active_filters.shift_type == sh %}selected{% endif %}>{{ sh }}</option>
+      {% endfor %}
+    </select>
+    <input type="date" name="date_from" value="{{ active_filters.date_from }}" class="filter-input" onchange="this.form.submit()" />
+    <input type="date" name="date_to" value="{{ active_filters.date_to }}" class="filter-input" onchange="this.form.submit()" />
+    {% if active_filters %}
+    <a href="{% url 'attendance' %}" class="btn-clear">✕ Clear</a>
+    {% endif %}
+  </form>
+  {% if user.role == 'admin' or user.role == 'supervisor' or user.is_superuser %}
+  <a href="{% url 'mark_attendance' %}" class="btn-primary">+ Mark Attendance</a>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="section-subtitle">Showing latest {{ records|length }} of {{ total_count }} records</div>
+
+<div class="table-card full-width">
+  <table class="data-table attendance-table">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Worker</th>
+        <th>Department</th>
+        <th>Shift</th>
+        <th>Status</th>
+        <th>Check In</th>
+        <th>Check Out</th>
+        <th>Work Hrs</th>
+        <th>OT Hrs</th>
+        <th>Late Min</th>
+        <th>Location</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for rec in records %}
+      <tr class="status-row-{{ rec.attendance_status|lower|cut:' ' }}">
+        <td><strong>{{ rec.date }}</strong></td>
+        <td>
+          <a href="{% url 'worker_detail' rec.worker_id %}">{{ rec.worker_name }}</a>
+          <br/><code class="small-code">{{ rec.worker_id }}</code>
+        </td>
+        <td><span class="dept-tag">{{ rec.department }}</span></td>
+        <td>{{ rec.shift_type }}</td>
+        <td>
+          <span class="status-badge status-{{ rec.attendance_status|lower|cut:' ' }}">
+            {{ rec.attendance_status }}
+          </span>
+        </td>
+        <td>{{ rec.check_in_time|default:"—" }}</td>
+        <td>{{ rec.check_out_time|default:"—" }}</td>
+        <td>{% if rec.working_hours %}{{ rec.working_hours }}h{% else %}—{% endif %}</td>
+        <td>{% if rec.overtime_hours %}{{ rec.overtime_hours }}h{% else %}—{% endif %}</td>
+        <td>{% if rec.late_minutes %}{{ rec.late_minutes }}m{% else %}—{% endif %}</td>
+        <td>{{ rec.location }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="11" class="empty-row">No attendance records found for the selected filters.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

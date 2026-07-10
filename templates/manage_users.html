@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Manage Users{% endblock %}
+{% block top_actions %}
+<a href="{% url 'register' %}" class="btn-primary">+ Register User</a>
+{% endblock %}
+{% block content %}
+<div class="table-card full-width">
+  <div class="table-header"><h3>All System Users</h3><span>{{ users|length }} users</span></div>
+  <table class="data-table">
+    <thead><tr><th>Username</th><th>Full Name</th><th>Email</th><th>Role</th><th>Department</th><th>Active</th></tr></thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td><strong>{{ u.username }}</strong></td>
+        <td>{{ u.get_full_name|default:"—" }}</td>
+        <td>{{ u.email|default:"—" }}</td>
+        <td><span class="role-badge role-{{ u.role }}">{{ u.role|capfirst }}</span></td>
+        <td>{{ u.department|default:"—" }}</td>
+        <td>{% if u.is_active %}<span class="text-green">✓ Active</span>{% else %}<span class="text-red">✗ Inactive</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,346 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block top_actions %}
+<div class="filter-bar">
+  <form method="GET" action="{% url 'dashboard' %}" id="filterForm" class="filter-form">
+    <select name="department" onchange="this.form.submit()" class="filter-select">
+      <option value="">All Departments</option>
+      {% for dept in filter_options.departments %}
+      <option value="{{ dept }}" {% if active_filters.department == dept %}selected{% endif %}>{{ dept }}</option>
+      {% endfor %}
+    </select>
+    <select name="shift_type" onchange="this.form.submit()" class="filter-select">
+      <option value="">All Shifts</option>
+      {% for shift in filter_options.shifts %}
+      <option value="{{ shift }}" {% if active_filters.shift_type == shift %}selected{% endif %}>{{ shift }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" onchange="this.form.submit()" class="filter-select">
+      <option value="">All Statuses</option>
+      {% for s in filter_options.statuses %}
+      <option value="{{ s }}" {% if active_filters.status == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <input type="date" name="date_from" value="{{ active_filters.date_from }}" class="filter-input" onchange="this.form.submit()" />
+    <input type="date" name="date_to" value="{{ active_filters.date_to }}" class="filter-input" onchange="this.form.submit()" />
+    {% if active_filters %}
+    <a href="{% url 'dashboard' %}" class="btn-clear">✕ Clear</a>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}
+
+{% block content %}
+
+<!-- ─── SUMMARY CARDS ──────────────────────────────────────────────── -->
+<div class="cards-grid">
+  <div class="stat-card card-blue">
+    <div class="stat-icon">◎</div>
+    <div class="stat-body">
+      <div class="stat-value">{{ summary.total_workers }}</div>
+      <div class="stat-label">Total Workers</div>
+      <div class="stat-sub">{{ summary.total_records }} records</div>
+    </div>
+  </div>
+  <div class="stat-card card-green">
+    <div class="stat-icon">✓</div>
+    <div class="stat-body">
+      <div class="stat-value">{{ summary.present_count }}</div>
+      <div class="stat-label">Present</div>
+      <div class="stat-sub">{{ summary.attendance_rate }}% rate</div>
+    </div>
+  </div>
+  <div class="stat-card card-red">
+    <div class="stat-icon">✗</div>
+    <div class="stat-body">
+      <div class="stat-value">{{ summary.absent_count }}</div>
+      <div class="stat-label">Absent</div>
+      <div class="stat-sub">₹{{ summary.total_salary_loss|floatformat:0 }} loss</div>
+    </div>
+  </div>
+  <div class="stat-card card-yellow">
+    <div class="stat-icon">⏱</div>
+    <div class="stat-body">
+      <div class="stat-value">{{ summary.late_count }}</div>
+      <div class="stat-label">Late Arrivals</div>
+      <div class="stat-sub">Avg {{ summary.avg_late_minutes }} min late</div>
+    </div>
+  </div>
+  <div class="stat-card card-purple">
+    <div class="stat-icon">⏰</div>
+    <div class="stat-body">
+      <div class="stat-value">{{ summary.avg_working_hours }}</div>
+      <div class="stat-label">Avg Work Hours</div>
+      <div class="stat-sub">Per working day</div>
+    </div>
+  </div>
+  <div class="stat-card card-indigo">
+    <div class="stat-icon">+</div>
+    <div class="stat-body">
+      <div class="stat-value">{{ summary.avg_overtime }}</div>
+      <div class="stat-label">Avg Overtime</div>
+      <div class="stat-sub">₹{{ summary.total_overtime_pay|floatformat:0 }} payout</div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── CHARTS ROW 1 ──────────────────────────────────────────────── -->
+<div class="charts-row">
+  <div class="chart-card chart-large">
+    <div class="chart-header">
+      <h3>Monthly Attendance Trend</h3>
+      <span class="chart-badge">Line Chart</span>
+    </div>
+    <div class="chart-body">
+      <canvas id="monthlyChart" height="90"></canvas>
+    </div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-header">
+      <h3>Attendance Status</h3>
+      <span class="chart-badge">Donut</span>
+    </div>
+    <div class="chart-body">
+      <canvas id="statusChart" height="200"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ─── CHARTS ROW 2 ──────────────────────────────────────────────── -->
+<div class="charts-row">
+  <div class="chart-card">
+    <div class="chart-header">
+      <h3>Department Attendance</h3>
+      <span class="chart-badge">Bar Chart</span>
+    </div>
+    <div class="chart-body">
+      <canvas id="deptChart" height="200"></canvas>
+    </div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-header">
+      <h3>Shift Distribution</h3>
+      <span class="chart-badge">Donut</span>
+    </div>
+    <div class="chart-body">
+      <canvas id="shiftChart" height="200"></canvas>
+    </div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-header">
+      <h3>Salary Loss by Dept</h3>
+      <span class="chart-badge">Bar Chart</span>
+    </div>
+    <div class="chart-body">
+      <canvas id="salaryChart" height="200"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ─── CHARTS ROW 3 ──────────────────────────────────────────────── -->
+<div class="charts-row">
+  <div class="chart-card chart-large">
+    <div class="chart-header">
+      <h3>Department vs Attendance Status</h3>
+      <span class="chart-badge">Stacked Bar</span>
+    </div>
+    <div class="chart-body">
+      <canvas id="stackedChart" height="100"></canvas>
+    </div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-header">
+      <h3>Gender Distribution</h3>
+      <span class="chart-badge">Pie</span>
+    </div>
+    <div class="chart-body">
+      <canvas id="genderChart" height="200"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ─── TABLES ────────────────────────────────────────────────────── -->
+<div class="tables-row">
+  <!-- Top Punctual Workers -->
+  <div class="table-card">
+    <div class="table-header">
+      <h3>🏆 Top Punctual Workers</h3>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Worker</th>
+          <th>Department</th>
+          <th>Att. %</th>
+          <th>Days</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for w in top_punctual %}
+        <tr>
+          <td><a href="{% url 'worker_detail' w.worker_id %}">{{ w.worker_name }}</a></td>
+          <td><span class="dept-tag">{{ w.department }}</span></td>
+          <td><span class="pct-badge pct-good">{{ w.attendance_pct }}%</span></td>
+          <td>{{ w.present_days }}/{{ w.total_days }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="empty-row">No data available</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Department Summary -->
+  <div class="table-card">
+    <div class="table-header">
+      <h3>🏭 Department Summary</h3>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Department</th>
+          <th>Present</th>
+          <th>Absent</th>
+          <th>Att. %</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for dept in dept_stats %}
+        <tr>
+          <td><strong>{{ dept.department }}</strong></td>
+          <td class="text-green">{{ dept.present }}</td>
+          <td class="text-red">{{ dept.absent }}</td>
+          <td>
+            <div class="progress-bar">
+              <div class="progress-fill {% if dept.attendance_pct >= 80 %}fill-green{% elif dept.attendance_pct >= 60 %}fill-yellow{% else %}fill-red{% endif %}"
+                   style="width: {{ dept.attendance_pct }}%"></div>
+            </div>
+            {{ dept.attendance_pct }}%
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ─── AT RISK WORKERS ALERT ─────────────────────────────────────── -->
+{% if at_risk %}
+<div class="risk-alert-section">
+  <div class="section-header">
+    <h3>⚠ At-Risk Workers — Attendance Below 70%</h3>
+    <span class="risk-count">{{ at_risk|length }} workers flagged</span>
+  </div>
+  <div class="risk-grid">
+    {% for w in at_risk|slice:":8" %}
+    <div class="risk-card">
+      <div class="risk-avatar">{{ w.worker_name|first|upper }}</div>
+      <div class="risk-info">
+        <a href="{% url 'worker_detail' w.worker_id %}" class="risk-name">{{ w.worker_name }}</a>
+        <span class="risk-dept">{{ w.department }}</span>
+      </div>
+      <div class="risk-pct {% if w.attendance_pct < 50 %}risk-critical{% else %}risk-medium{% endif %}">
+        {{ w.attendance_pct }}%
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ─── Parse chart data from Django ───────────────────────────────────
+const chartData = {
+  monthly: {{ charts.monthly_line|safe }},
+  status:  {{ charts.status_pie|safe }},
+  dept:    {{ charts.dept_bar|safe }},
+  shift:   {{ charts.shift_donut|safe }},
+  salary:  {{ charts.salary_loss|safe }},
+  stacked: {{ charts.stacked_bar|safe }},
+  gender:  {{ charts.gender_pie|safe }},
+  topW:    {{ charts.top_workers|safe }},
+};
+
+const defaults = {
+  responsive: true,
+  plugins: {
+    legend: { labels: { color: '#94a3b8', font: { family: 'DM Sans', size: 12 } } },
+    tooltip: {
+      backgroundColor: 'rgba(15,23,42,0.9)',
+      titleColor: '#f1f5f9',
+      bodyColor: '#94a3b8',
+      borderColor: 'rgba(99,102,241,0.3)',
+      borderWidth: 1,
+      padding: 12,
+    }
+  },
+  scales: {
+    x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.04)' } },
+    y: { ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.04)' } },
+  }
+};
+
+function buildChart(id, type, data, extraOptions = {}) {
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  new Chart(ctx, {
+    type: type,
+    data: {
+      labels: data.labels || [],
+      datasets: (data.datasets || []).map(ds => ({
+        ...ds,
+        borderRadius: type === 'bar' ? 6 : 0,
+        borderWidth: type === 'line' ? 2.5 : 1,
+        pointRadius: type === 'line' ? 4 : 0,
+        pointHoverRadius: type === 'line' ? 6 : 0,
+        tension: type === 'line' ? 0.4 : 0,
+      }))
+    },
+    options: { ...defaults, ...extraOptions }
+  });
+}
+
+// Monthly line chart
+buildChart('monthlyChart', 'line', chartData.monthly);
+
+// Status donut
+buildChart('statusChart', 'doughnut', chartData.status, {
+  scales: {},
+  plugins: { ...defaults.plugins, legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 16 } } },
+  cutout: '65%'
+});
+
+// Dept bar
+buildChart('deptChart', 'bar', chartData.dept);
+
+// Shift donut
+buildChart('shiftChart', 'doughnut', chartData.shift, {
+  scales: {},
+  cutout: '65%',
+  plugins: { ...defaults.plugins, legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 16 } } },
+});
+
+// Salary loss bar
+buildChart('salaryChart', 'bar', chartData.salary);
+
+// Stacked bar
+buildChart('stackedChart', 'bar', chartData.stacked, {
+  scales: {
+    x: { stacked: true, ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.04)' } },
+    y: { stacked: true, ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.04)' } },
+  }
+});
+
+// Gender pie
+buildChart('genderChart', 'pie', chartData.gender, {
+  scales: {},
+  plugins: { ...defaults.plugins, legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 16 } } },
+});
+</script>
+{% endblock %}

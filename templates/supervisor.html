@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Supervisor Panel{% endblock %}
+{% block top_actions %}
+<div class="filter-bar">
+  <form method="GET" class="filter-form">
+    <select name="department" onchange="this.form.submit()" class="filter-select">
+      <option value="">All Departments</option>
+      {% for d in departments %}<option value="{{ d }}" {% if dept_filter == d %}selected{% endif %}>{{ d }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+{% endblock %}
+{% block content %}
+<div class="cards-grid">
+  <div class="stat-card card-blue"><div class="stat-icon">◎</div><div class="stat-body"><div class="stat-value">{{ worker_stats|length }}</div><div class="stat-label">Total Workers</div></div></div>
+  <div class="stat-card card-yellow"><div class="stat-icon">⏱</div><div class="stat-body"><div class="stat-value">{{ late_workers|length }}</div><div class="stat-label">Late Workers</div></div></div>
+  <div class="stat-card card-red"><div class="stat-icon">✗</div><div class="stat-body"><div class="stat-value">{{ absent_workers|length }}</div><div class="stat-label">At-Risk Workers</div></div></div>
+  <div class="stat-card card-green"><div class="stat-icon">📋</div><div class="stat-body"><div class="stat-value">{{ today_records|length }}</div><div class="stat-label">Today's Marked</div></div></div>
+</div>
+<div class="table-card full-width">
+  <div class="table-header"><h3>Worker Attendance Overview</h3><a href="{% url 'mark_attendance' %}" class="btn-primary">+ Mark Attendance</a></div>
+  <table class="data-table">
+    <thead><tr><th>Worker ID</th><th>Name</th><th>Department</th><th>Total</th><th>Present</th><th>Absent</th><th>Late</th><th>Att. %</th><th>Avg Hrs</th></tr></thead>
+    <tbody>
+      {% for w in worker_stats %}
+      <tr>
+        <td><code>{{ w.worker_id }}</code></td>
+        <td><a href="{% url 'worker_detail' w.worker_id %}">{{ w.worker_name }}</a></td>
+        <td><span class="dept-tag">{{ w.department }}</span></td>
+        <td>{{ w.total }}</td>
+        <td class="text-green">{{ w.present }}</td>
+        <td class="text-red">{{ w.absent }}</td>
+        <td class="text-yellow">{{ w.late }}</td>
+        <td><span class="pct-badge {% if w.att_pct >= 80 %}pct-good{% elif w.att_pct >= 60 %}pct-avg{% else %}pct-bad{% endif %}">{{ w.att_pct }}%</span></td>
+        <td>{{ w.avg_hours|floatformat:1 }}h</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

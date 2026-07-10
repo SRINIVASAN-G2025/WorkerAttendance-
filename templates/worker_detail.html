@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ worker.worker_name }}{% endblock %}
+{% block content %}
+<div class="worker-profile">
+  <div class="profile-header-card">
+    <div class="profile-avatar-lg">{{ worker.worker_name|first|upper }}</div>
+    <div class="profile-header-info">
+      <h2>{{ worker.worker_name }}</h2>
+      <p class="profile-id"><code>{{ worker.worker_id }}</code></p>
+      <p class="profile-role">{{ worker.job_role }}</p>
+      <div class="profile-tags">
+        <span class="dept-tag">{{ worker.department }}</span>
+        <span class="dept-tag">{{ worker.gender }}, {{ worker.age }} yrs</span>
+        <span class="dept-tag">📍 {{ worker.location }}</span>
+      </div>
+    </div>
+    <div class="profile-stats-mini">
+      <div class="mini-stat"><span class="mini-val text-green">{{ stats.att_pct }}%</span><span class="mini-lab">Attendance</span></div>
+      <div class="mini-stat"><span class="mini-val">{{ stats.avg_hours }}h</span><span class="mini-lab">Avg Hours</span></div>
+      <div class="mini-stat"><span class="mini-val text-yellow">{{ stats.total_overtime }}h</span><span class="mini-lab">Total OT</span></div>
+      <div class="mini-stat"><span class="mini-val text-red">₹{{ stats.salary_loss|floatformat:0 }}</span><span class="mini-lab">Salary Loss</span></div>
+    </div>
+  </div>
+  <div class="profile-body">
+    <div class="profile-details">
+      <div class="detail-card">
+        <h4>Worker Information</h4>
+        <div class="detail-row"><span>Supervisor</span><strong>{{ worker.supervisor_name }}</strong></div>
+        <div class="detail-row"><span>Salary/Day</span><strong>₹{{ worker.salary_per_day }}</strong></div>
+        <div class="detail-row"><span>Location</span><strong>{{ worker.location }}</strong></div>
+        <div class="detail-row"><span>Department</span><strong>{{ worker.department }}</strong></div>
+      </div>
+      <div class="detail-card">
+        <h4>Attendance Summary</h4>
+        <div class="detail-row"><span>Total Days</span><strong>{{ stats.total }}</strong></div>
+        <div class="detail-row"><span>Present</span><strong class="text-green">{{ stats.present }}</strong></div>
+        <div class="detail-row"><span>Absent</span><strong class="text-red">{{ stats.absent }}</strong></div>
+        <div class="detail-row"><span>Late</span><strong class="text-yellow">{{ stats.late }}</strong></div>
+        <div class="detail-row"><span>Rate</span><strong>{{ stats.att_pct }}%</strong></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><h3>Monthly Attendance</h3></div>
+        <div class="chart-body"><canvas id="workerMonthly" height="200"></canvas></div>
+      </div>
+    </div>
+    <div class="profile-history">
+      <div class="table-card">
+        <div class="table-header"><h3>Recent Attendance Records</h3></div>
+        <table class="data-table">
+          <thead><tr><th>Date</th><th>Shift</th><th>Status</th><th>Check In</th><th>Check Out</th><th>Work Hrs</th><th>Late</th></tr></thead>
+          <tbody>
+            {% for rec in attendance_records %}
+            <tr>
+              <td>{{ rec.date }}</td><td>{{ rec.shift_type }}</td>
+              <td><span class="status-badge status-{{ rec.attendance_status|lower|cut:' ' }}">{{ rec.attendance_status }}</span></td>
+              <td>{{ rec.check_in_time|default:"—" }}</td><td>{{ rec.check_out_time|default:"—" }}</td>
+              <td>{% if rec.working_hours %}{{ rec.working_hours }}h{% else %}—{% endif %}</td>
+              <td>{% if rec.late_minutes %}{{ rec.late_minutes }}m{% else %}—{% endif %}</td>
+            </tr>
+            {% empty %}<tr><td colspan="7" class="empty-row">No records found.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const wmc = {{ worker_monthly_chart|safe }};
+new Chart(document.getElementById('workerMonthly'), {
+  type: 'line',
+  data: { labels: wmc.labels, datasets: wmc.datasets.map(ds => ({...ds, tension:0.4, borderWidth:2.5, pointRadius:4, fill:true, backgroundColor:'rgba(99,102,241,0.1)'})) },
+  options: { responsive:true, plugins:{ legend:{display:false} }, scales:{ x:{ticks:{color:'#64748b'},grid:{color:'rgba(255,255,255,0.04)'}}, y:{ticks:{color:'#64748b'},grid:{color:'rgba(255,255,255,0.04)'},min:0,max:100} } }
+});
+</script>
+{% endblock %}
